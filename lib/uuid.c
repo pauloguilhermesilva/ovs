@@ -89,7 +89,8 @@ static void
 uuid_replay_file_read(struct uuid *uuid)
 {
     int norm_seqno = ovs_replay_normalized_seqno(uuid_replay_seqno);
-    int retval, len;
+    ssize_t len;
+    int retval;
 
     ovs_replay_lock();
     ovs_assert(norm_seqno == ovs_replay_seqno());

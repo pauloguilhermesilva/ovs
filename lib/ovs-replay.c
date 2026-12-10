@@ -161,10 +161,12 @@ ovs_replay_file_close(replay_file_t f)
 }
 
 int
-ovs_replay_write(replay_file_t f, const void *buffer, int n, bool is_read)
+ovs_replay_write(replay_file_t f, const void *buffer, ssize_t n,
+                 bool is_read)
     OVS_EXCLUDED(replay_mutex)
 {
     int state = ovs_replay_get_state();
+    int64_t len = n;
     int seqno_to_write;
     int retval = 0;
 
@@ -180,12 +182,12 @@ ovs_replay_write(replay_file_t f, const void *buffer, int n, bool is_read)
         retval = -1;
         goto out;
     }
-    if (fwrite(&n, sizeof n, 1, f) != 1) {
+    if (fwrite(&len, sizeof len, 1, f) != 1) {
         VLOG_ERR_RL(&rl, "Failed to write length.");
         retval = -1;
         goto out;
     }
-    if (n > 0 && is_read && fwrite(buffer, 1, n, f) != n) {
+    if (n > 0 && is_read && fwrite(buffer, 1, n, f) != (size_t) n) {
         VLOG_ERR_RL(&rl, "Failed to write data.");
         retval = -1;
     }
@@ -197,25 +199,28 @@ out:
 }
 
 int
-ovs_replay_read(replay_file_t f, void *buffer, int buffer_size,
-                int *len, int *seqno, bool is_read)
+ovs_replay_read(replay_file_t f, void *buffer, size_t buffer_size,
+                ssize_t *len, int *seqno, bool is_read)
     OVS_REQUIRES(replay_mutex)
 {
     int retval = EINVAL;
+    int64_t len64;
 
-    if (fread(len, sizeof *len, 1, f) != 1) {
+    if (fread(&len64, sizeof len64, 1, f) != 1) {
         VLOG_ERR_RL(&rl, "Failed to read replay length.");
         goto out;
     }
 
-    if (is_read && *len > buffer_size) {
+    *len = len64;
+
+    if (is_read && *len > 0 && (size_t) *len > buffer_size) {
         VLOG_ERR_RL(&rl, "Failed to read replay buffer: "
-                    "insufficient buffer size: provided %d, needed %d.",
-                    buffer_size, *len);
+                    "insufficient buffer size: provided %"PRIuSIZE", "
+                    "needed %"PRIdSIZE".", buffer_size, *len);
         goto out;
     }
 
-    if (*len > 0 && is_read && fread(buffer, 1, *len, f) != *len) {
+    if (*len > 0 && is_read && fread(buffer, 1, *len, f) != (size_t) *len) {
         VLOG_ERR_RL(&rl, "Failed to read replay buffer.");
         goto out;
     }

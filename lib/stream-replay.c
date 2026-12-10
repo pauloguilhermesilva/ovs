@@ -53,7 +53,8 @@ static int
 new_replay_stream(const char *name, struct stream **streamp)
 {
     struct stream_replay *s;
-    int seqno = 0, error = 0, open_result;
+    int seqno = 0, error = 0;
+    ssize_t open_result;
     replay_file_t f;
 
     ovs_replay_lock();
@@ -126,7 +127,8 @@ stream_replay_open_wfd(struct stream *s, int open_result, const char *name)
 }
 
 void
-stream_replay_write(struct stream *s, const void *buffer, int n, bool is_read)
+stream_replay_write(struct stream *s, const void *buffer, ssize_t n,
+                    bool is_read)
 {
     int state = ovs_replay_get_state();
 
@@ -167,7 +169,8 @@ stream_replay_recv(struct stream *stream, void *buffer, size_t n)
 {
     struct stream_replay *s = stream_replay_cast(stream);
     int norm_seqno = ovs_replay_normalized_seqno(s->seqno);
-    int error, len;
+    ssize_t len;
+    int error;
 
     ovs_replay_lock();
     ovs_assert(norm_seqno >= ovs_replay_seqno());
@@ -195,7 +198,8 @@ stream_replay_send(struct stream *stream OVS_UNUSED,
 {
     struct stream_replay *s = stream_replay_cast(stream);
     int norm_seqno = ovs_replay_normalized_seqno(s->seqno);
-    int error, len;
+    ssize_t len;
+    int error;
 
     ovs_replay_lock();
     ovs_assert(norm_seqno >= ovs_replay_seqno());
@@ -211,7 +215,7 @@ stream_replay_send(struct stream *stream OVS_UNUSED,
         VLOG_ERR_RL(&rl, "%s: failed to read from replay file.", stream->name);
         goto unlock;
     }
-    ovs_assert(len < 0 || len <= n);
+    ovs_assert(len < 0 || (size_t) len <= n);
 
 unlock:
     ovs_replay_unlock();
@@ -287,7 +291,8 @@ static int
 pstream_replay_listen(const char *name, char *suffix OVS_UNUSED,
                       struct pstream **pstreamp, uint8_t dscp OVS_UNUSED)
 {
-    int seqno = 0, error = 0, listen_result;
+    int seqno = 0, error = 0;
+    ssize_t listen_result;
     replay_file_t f;
 
     ovs_replay_lock();
@@ -401,8 +406,9 @@ pstream_replay_accept(struct pstream *pstream, struct stream **new_streamp)
 {
     struct replay_pstream *ps = replay_pstream_cast(pstream);
     int norm_seqno = ovs_replay_normalized_seqno(ps->seqno);
-    int retval, len;
     char name[MAX_NAME_LEN];
+    ssize_t len;
+    int retval;
 
     ovs_replay_lock();
     ovs_assert(norm_seqno >= ovs_replay_seqno());

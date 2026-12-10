@@ -44,10 +44,14 @@
  * bytes.  For 'write' records, it is a size of outgoing message, but there
  * is no <data>.  If it contains negative value, it means that this record
  * holds some recorded error and no data available.
+ *
+ * <seqno> is stored as an 'int' and <len> as an 'int64_t', both in the host
+ * byte order.
  */
 
 #include <stdbool.h>
 #include <stdio.h>
+#include <sys/types.h>
 
 typedef FILE *replay_file_t;
 
@@ -114,7 +118,8 @@ void ovs_replay_file_close(replay_file_t f);
  * If 'n' is negative, writes 'n' as an error status.
  *
  * On success returns 0.  Otherwise, positive errno. */
-int ovs_replay_write(replay_file_t f, const void *buffer, int n, bool is_read);
+int ovs_replay_write(replay_file_t f, const void *buffer, ssize_t n,
+                     bool is_read);
 
 /* Reads one record from a replay file to 'buffer'.  'buffer_size' should be
  * equal to the size of a memory available.
@@ -128,8 +133,8 @@ int ovs_replay_write(replay_file_t f, const void *buffer, int n, bool is_read);
  * 'write' record, only 'len' and 'seqno' updated, no data read to 'buffer'.
  *
  * On success returns 0.  Otherwise, positive errno. */
-int ovs_replay_read(replay_file_t f, void *buffer, int buffer_size,
-                    int *len, int *seqno, bool is_read);
+int ovs_replay_read(replay_file_t f, void *buffer, size_t buffer_size,
+                    ssize_t *len, int *seqno, bool is_read);
 
 /* Helpers for cmdline options. */
 #define OVS_REPLAY_OPTION_ENUMS  \
